@@ -45,3 +45,6 @@ yarn-error.log*
 .DS_Store
 
 !.env.example
+
+# Local Cloudflare deployment config (contains account-specific infrastructure IDs)
+/wrangler.jsonc

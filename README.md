@@ -40,3 +40,16 @@ Nikdy neukládej do Gitu klíče, účty, rodinné záznamy ani export databáze
 - testy, ochrana osobních údajů a nasazení pro platící zákazníky.
 
 Přímé napojení na školy, nákupní košíky, poštu a automatická upozornění zatím není funkční. Nejde o hotový placený produkt.
+
+## Vlastní Cloudflare Workers + D1 (uzavřená beta)
+Samostatný Worker v `cloudflare/index.mjs` používá D1 a ověřuje podepsané Cloudflare Access JWT; bez správné konfigurace a přihlášení odmítá přístup. Každý účet má svůj plán a oddělené lokální úložiště. Veřejná registrace a sdílení mezi různými účty zatím nejsou hotové.
+
+1. V Cloudflare vytvoř D1 databázi `gabi`, ideálně v jurisdikci EU.
+2. Zkopíruj `wrangler.example.jsonc` jako `wrangler.jsonc` a dosaď ID databáze (ne API token).
+3. S nainstalovaným Wranglerem aplikuj migraci: `npx wrangler d1 migrations apply gabi --remote`.
+4. Nasaď Worker: `npx wrangler deploy`. Před konfigurací Access vrací Worker 401.
+5. U tohoto Workera zapni Access pro produkční URL a povol pouze konkrétní testovací e-mailové adresy. Pro přihlašování e-mailem nakonfiguruj poskytovatele One-time PIN v Cloudflare Zero Trust.
+6. V nastavení Workera přidej `ACCESS_ISSUER` (HTTPS adresa týmové domény Cloudflare Access, bez koncového lomítka) a `ACCESS_AUD` (Application Audience Tag aplikace Access). Nikdy nepoužívej hodnoty z neověřené hlavičky.
+7. Volitelně nakonfiguruj `OPENAI_API_KEY` jako Worker Secret přímo v Cloudflare; neposílej klíč v chatu nebo do GitHubu. AI má pro betu denní limit 20 požadavků na účet.
+
+Lokální automatické testy: `node --test cloudflare/tests/worker.test.mjs` (Node.js 22+ s podporou node:sqlite). Testy používají pouze dočasnou lokální databázi a simulovanou podepsanou identitu; pro skutečné nasazení je nutné samostatně otestovat Cloudflare Access a D1 s účtem testera. 
