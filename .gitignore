@@ -48,3 +48,5 @@ yarn-error.log*
 
 # Local Cloudflare deployment config (contains account-specific infrastructure IDs)
 /wrangler.jsonc
+
+/cloudflare/node_modules/

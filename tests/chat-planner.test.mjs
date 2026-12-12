@@ -1,0 +1,15 @@
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=readFileSync(new URL('../public/planner.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0];
+new Function(src);
+const out=[],state={events:[{date:'2026-12-12',title:'Veterinář',time:'15:30',who:'Rodina'}],tasks:[{title:'Zaplatit obědy',date:'2026-12-11',type:'pay',done:false,amount:350},{title:'Hotová věc',date:'2026-12-11',done:true}],absences:[],shopping:[]};
+const ctx=vm.createContext({state,todayISO:()=> '2026-12-12',people:['Máma','Dany','Domi','Rodina'],children:()=>['Dany','Domi'],addDays:(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10),dateLabel:d=>d,orderedTasks:x=>x,money:n=>n+' Kč',aiAvailable:false,chatAction:(label,action)=>({label,action}),chatAdd:(role,text,actions)=>out.push({text,actions})});
+vm.runInContext(src.slice(src.indexOf('function normalizeCS'),src.indexOf('let speechSession'))+'\n'+src.slice(src.indexOf('function chatDateReply'),src.indexOf('function chatOpenReview'))+'\n'+src.slice(src.indexOf('function chatRespond'),src.indexOf('async function runChatAction'))+'\nthis.respond=chatRespond;this.parse=parseCommand;',ctx);
+ctx.respond('Co mě čeká dnes?');assert.match(out.at(-1).text,/Veterinář/);assert.match(out.at(-1).text,/po termínu/);assert.doesNotMatch(out.at(-1).text,/Hotová věc/);
+ctx.respond('Co musím zaplatit?');assert.match(out.at(-1).text,/350 Kč/);
+ctx.respond('Zapiš mi do kalendáře na 16. prosince návštěvu veterináře v 15:30.');let r=out.at(-1).actions[0].action;assert.equal(r.type,'draft');assert.equal(r.items[0].date,'2026-12-16');assert.equal(r.items[0].time,'15:30');assert.equal(state.events.length,1);
+ctx.respond('Odhlas Danymu zítra oběd');r=out.at(-1).actions[0].action;assert.equal(r.type,'absence');assert.equal(r.cmd.who,'Dany');assert.equal(r.cmd.steps[0],'lunch');assert.equal(state.absences.length,0);
+ctx.respond('Přidej na nákup mléko');assert.equal(out.at(-1).actions[0].action.title,'mléko');assert.equal(state.shopping.length,0);
+ctx.respond('Jak se máš?');assert.match(out.at(-1).text,/Pokročilá AI zatím není připojena/);
+console.log('Chat: daily summary, unpaid tasks, named dates, absence, shopping and no unconfirmed writes passed.');

@@ -1,0 +1,15 @@
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=readFileSync(new URL('../public/planner.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0];
+new Function(src);
+const ctx=vm.createContext({dateLabel:d=>d});
+vm.runInContext(src.slice(src.indexOf('function validMailAddress'),src.indexOf('function openAbsenceEmail'))+'\nthis.valid=validMailAddress;this.subject=absenceSubject;this.uri=mailDraftUri;',ctx);
+assert.equal(ctx.valid('jidelna+skola@skola.cz'),true);
+for(const x of ['x@skola.cz,y@skola.cz','x@skola.cz\r\nbcc:y@skola.cz','x@skola.cz?bcc=x@y.cz','https://skola.cz','x..x@site.cz',''])assert.equal(ctx.valid(x),false);
+const a={who:'Dany',from:'2026-12-14',to:'2026-12-15'};
+assert.equal(ctx.subject(a,'lunch'),'Odhlášení oběda – Dany – 2026-12-14 až 2026-12-15');
+const uri=ctx.uri('jidelna+skola@skola.cz','Odhlášení & kontrola','Dobrý den,\nprosím o odhlášení.');assert.match(uri,/^mailto:jidelna%2Bskola@skola.cz\?/);
+const q=new URLSearchParams(uri.split('?')[1]);assert.equal(q.get('subject'),'Odhlášení & kontrola');assert.equal(q.get('body'),'Dobrý den,\r\nprosím o odhlášení.');
+assert.equal(ctx.uri('bad','test','text'),'');
+console.log('Mail draft: valid address, recipient injection prevention, Czech subject, encoding and date range passed.');
